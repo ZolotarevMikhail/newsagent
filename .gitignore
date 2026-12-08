@@ -2,7 +2,11 @@
 дайджест-*.md
 архив.csv
 
+# Секреты и локальные данные
+.env
+data/
+
 # Служебные файлы macOS
 .DS_Store
 __pycache__/
-*.pyc.env
+*.pyc

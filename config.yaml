@@ -50,7 +50,11 @@ stop_words: ["реклама", "вакансия", "курс валют", "го�
 settings:
   hours_back: 24        # забирать новости за последние N часов
   max_items: 15         # максимум новостей в дайджесте
-  language: "ru"
+  # --- Автозапуск (python main.py --schedule) ---
+  schedule:
+    hour: 8             # во сколько собирать дайджест
+    minute: 0
+    timezone: "Europe/Moscow"
 
 # --- Настройки AI ---
 # enabled: false — работать без нейросети (просто заголовок и начало текста).
