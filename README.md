@@ -24,7 +24,7 @@ scheduler (автозапуск), bot (дайджест и Telegram) + точк�
 ## Как запустить
 
 1. Установите [Python](https://www.python.org/downloads/).
-2. Установите [Ollama](https://ollama.com) и модель для пересказа, например: `ollama pull kimi-k3:cloud` (или выключите в `config.yaml` раздел `ai: enabled: false`).
+2. Установите [Ollama](https://ollama.com) и модель для пересказа, например: `ollama pull llama3.1` (или выключите в `config.yaml` раздел `ai: enabled: false`).
 3. Скопируйте `.env.example` в `.env` и вставьте токен бота (@BotFather) и свой chat_id (@userinfobot) — без них агент работает, только не шлёт в Telegram.
 4. Установите зависимости и запустите:
    ```
@@ -62,6 +62,12 @@ bot/telegram.py      отправка в Telegram (частями по 3900 зн
 scheduler/run.py     APScheduler, cron из config.yaml
 config.yaml          вся панель настроек
 ```
+
+## Та же задача без кода — версия на n8n
+
+Этот же сценарий собран и нодами n8n, без своего кода: RSS → дедупликация
+через NocoDB → AI-пересказ → Telegram. Экспорт воркфлоу (18 нод) и скрины
+прогона — в папке [n8n/](n8n/README.md).
 
 ## Контакты
 
