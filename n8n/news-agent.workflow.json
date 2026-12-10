@@ -1,318 +1,5 @@
 {
-  "name": "News Agent",
   "active": false,
-  "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate",
-    "timeSavedMode": "fixed",
-    "errorWorkflow": "hd0bEZBKC9EYyEl4",
-    "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
-  },
-  "nodes": [
-    {
-      "name": "Schedule Trigger",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.4,
-      "position": [
-        0,
-        0
-      ],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "triggerAtHour": 9
-            }
-          ]
-        }
-      }
-    },
-    {
-      "name": "interfax",
-      "type": "n8n-nodes-base.rssFeedRead",
-      "typeVersion": 1.2,
-      "position": [
-        224,
-        96
-      ],
-      "parameters": {
-        "url": "https://www.interfax.ru/rss.asp",
-        "options": {}
-      }
-    },
-    {
-      "name": "tass",
-      "type": "n8n-nodes-base.rssFeedRead",
-      "typeVersion": 1.2,
-      "position": [
-        224,
-        -48
-      ],
-      "parameters": {
-        "url": "https://tass.ru/rss/v2.xml",
-        "options": {}
-      }
-    },
-    {
-      "name": "vedomosti",
-      "type": "n8n-nodes-base.rssFeedRead",
-      "typeVersion": 1.2,
-      "position": [
-        224,
-        -192
-      ],
-      "parameters": {
-        "url": "https://www.vedomosti.ru/rss/news",
-        "options": {}
-      }
-    },
-    {
-      "name": "kommersant",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        224,
-        240
-      ],
-      "parameters": {
-        "url": "https://www.kommersant.ru/RSS/news.xml",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "User-Agent",
-              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
-            },
-            {
-              "name": "Accept",
-              "value": "text/xml, application/xml;q=0.9, */*;q=0.8"
-            }
-          ]
-        },
-        "options": {}
-      }
-    },
-    {
-      "name": "разобрать текст в структуру",
-      "type": "n8n-nodes-base.xml",
-      "typeVersion": 1,
-      "position": [
-        448,
-        240
-      ],
-      "parameters": {
-        "options": {}
-      }
-    },
-    {
-      "name": "развернуть список",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1.1,
-      "position": [
-        672,
-        240
-      ],
-      "parameters": {
-        "fieldToSplitOut": "rss.channel.item",
-        "options": {}
-      }
-    },
-    {
-      "name": "слить ветки",
-      "type": "n8n-nodes-base.merge",
-      "typeVersion": 3.2,
-      "position": [
-        736,
-        -112
-      ],
-      "parameters": {
-        "numberInputs": 4
-      }
-    },
-    {
-      "name": "URL из базы",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        960,
-        -112
-      ],
-      "parameters": {
-        "url": "https://ams.zolmy.ru:8446/api/v2/tables/mws3c9nd3x0rpcg/records?limit=500",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "options": {}
-      },
-      "credentials": {
-        "k": {
-          "name": "NocoDB xc-token (Kwork-монитор)"
-        }
-      }
-    },
-    {
-      "name": "Развернуть записи базы",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1.1,
-      "position": [
-        1184,
-        -112
-      ],
-      "parameters": {
-        "fieldToSplitOut": "list",
-        "options": {}
-      }
-    },
-    {
-      "name": "Merge",
-      "type": "n8n-nodes-base.merge",
-      "typeVersion": 3.2,
-      "position": [
-        1376,
-        160
-      ]
-    },
-    {
-      "name": "Дедуп",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        1600,
-        160
-      ],
-      "parameters": {
-        "jsCode": "// Дедуп: выбрасываем новости, чей link уже лежит в базе (поле url у записей).\nconst seen = new Set(\n  items.filter(i => i.json.url !== undefined).map(i => i.json.url)\n);\nreturn items.filter(\n  i => i.json.link !== undefined && !seen.has(i.json.link)\n);"
-      }
-    },
-    {
-      "name": "Limit",
-      "type": "n8n-nodes-base.limit",
-      "typeVersion": 1,
-      "position": [
-        1824,
-        160
-      ],
-      "parameters": {
-        "maxItems": 20
-      }
-    },
-    {
-      "name": "AI-пересказ",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        2048,
-        160
-      ],
-      "parameters": {
-        "method": "POST",
-        "url": "https://ollama.com/v1/chat/completions",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ model: \"glm-5.3-flash:cloud\", messages: [{ role: \"user\", content: \"Перескажи новость одним-двумя предложениями на русском: нейтрально, без воды и оценок, только суть события. Если текст не приложен — перескажи по заголовку и не упоминай, что текста нет, без обращений к отправителю. Заголовок: \" + $json.title + \". Текст: \" + ($json.contentSnippet || $json.description || '') }] }) }}",
-        "options": {
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 3000
-            }
-          }
-        }
-      },
-      "credentials": {
-        "k": {
-          "name": "Ollama Cloud API"
-        }
-      }
-    },
-    {
-      "name": "Запись",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2272,
-        160
-      ],
-      "parameters": {
-        "jsCode": "const news = $('Limit').all();\nconst retell = $input.all();\nconst out = [];\nfor (let i = 0; i < retell.length; i++) {\n  const n = news[i].json;\n  const link = n.link || n.url || '';\n  const host = link.replace(/^https?:\\/\\//, '').split('/')[0];\n  const source = host.includes('vedomosti') ? 'vedomosti' : host.includes('tass') ? 'tass' : host.includes('interfax') ? 'interfax' : host.includes('kommersant') ? 'kommersant' : 'other';\n  out.push({ title: n.title || '', url: link, source: source, summary: retell[i].json.choices[0].message.content });\n}\nreturn out.map(o => ({ json: o }));"
-      }
-    },
-    {
-      "name": "Записываю в NocoDB",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.5,
-      "position": [
-        2448,
-        160
-      ],
-      "parameters": {
-        "method": "POST",
-        "url": "https://ams.zolmy.ru:8446/api/v2/tables/mws3c9nd3x0rpcg/records",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "title",
-              "value": "={{ $json.title }}"
-            },
-            {
-              "name": "url",
-              "value": "={{ $json.url }}"
-            },
-            {
-              "name": "source",
-              "value": "={{ $json.source }}"
-            },
-            {
-              "name": "summary",
-              "value": "={{ $json.summary }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "credentials": {
-        "k": {
-          "name": "NocoDB xc-token (Kwork-монитор)"
-        }
-      }
-    },
-    {
-      "name": "Дайджест",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        2672,
-        160
-      ],
-      "parameters": {
-        "jsCode": "const rows = $('Запись').all().map((it, i) => `${i + 1}. ${it.json.title}\\n${it.json.url}\\n`);\nconst chunks = [];\nlet cur = '📰 Дайджест NewsAgent — ' + rows.length + ' новостей\\n\\n';\nfor (const line of rows) {\n  if ((cur + line).length > 3800 && cur.trim()) { chunks.push(cur); cur = ''; }\n  cur += line;\n}\nif (cur.trim()) chunks.push(cur);\nreturn chunks.map(c => ({ json: { text: c } }));\n"
-      }
-    },
-    {
-      "name": "Send a text message",
-      "type": "n8n-nodes-base.telegram",
-      "typeVersion": 1.2,
-      "position": [
-        2896,
-        160
-      ],
-      "parameters": {
-        "chatId": "275978009",
-        "text": "={{ $json.text }}",
-        "additionalFields": {}
-      },
-      "credentials": {
-        "k": {
-          "name": "Telegram @Zolmy_bot (Kwork-монитор)"
-        }
-      }
-    }
-  ],
   "connections": {
     "Schedule Trigger": {
       "main": [
@@ -440,6 +127,11 @@
             "node": "Merge",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Неотправленные",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -520,6 +212,544 @@
           }
         ]
       ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "Айди отправленных",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TG-догон": {
+      "main": [
+        [
+          {
+            "node": "Айди догнанных",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Айди отправленных": {
+      "main": [
+        [
+          {
+            "node": "Пометил отправленным",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Айди догнанных": {
+      "main": [
+        [
+          {
+            "node": "Пометил догнанное",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Неотправленные": {
+      "main": [
+        [
+          {
+            "node": "Догоняющий дайджест",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Догоняющий дайджест": {
+      "main": [
+        [
+          {
+            "node": "TG-догон",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
+  },
+  "name": "News Agent v2",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        192
+      ],
+      "id": "055e234c-7435-47d6-b932-f69ebc872f6d"
+    },
+    {
+      "parameters": {
+        "url": "https://www.interfax.ru/rss.asp",
+        "options": {}
+      },
+      "name": "interfax",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        288
+      ],
+      "id": "c8f57f17-6f0f-4f65-86b2-bd7047f43578"
+    },
+    {
+      "parameters": {
+        "url": "https://tass.ru/rss/v2.xml",
+        "options": {}
+      },
+      "name": "tass",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        144
+      ],
+      "id": "f000068e-8dec-460c-a866-34520701051f"
+    },
+    {
+      "parameters": {
+        "url": "https://www.vedomosti.ru/rss/news",
+        "options": {}
+      },
+      "name": "vedomosti",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "ee53df64-fa42-4bda-8ee7-197515f104d3"
+    },
+    {
+      "parameters": {
+        "url": "https://www.kommersant.ru/RSS/news.xml",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/xml, application/xml;q=0.9, */*;q=0.8"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "kommersant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        432
+      ],
+      "id": "5ac47685-a72b-41b6-85b8-6ddb2b1ef0d7"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "name": "разобрать текст в структуру",
+      "type": "n8n-nodes-base.xml",
+      "typeVersion": 1,
+      "position": [
+        448,
+        432
+      ],
+      "id": "bcf01c0c-c336-4078-a8c8-e730f025cab4"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "rss.channel.item",
+        "options": {}
+      },
+      "name": "развернуть список",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        432
+      ],
+      "id": "004248e0-3692-4757-8f1d-65a9bc35e0d9"
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "name": "слить ветки",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        736,
+        80
+      ],
+      "id": "f809be43-5db9-4b07-89a6-21c5a6aa860d"
+    },
+    {
+      "parameters": {
+        "url": "https://ams.zolmy.ru:8446/api/v2/tables/mws3c9nd3x0rpcg/records",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "where",
+              "value": "=(CreatedAt,gt,exactDate,{{ $now.minus(14, 'days').toFormat('yyyy-MM-dd') }})"
+            },
+            {
+              "name": "limit",
+              "value": "500"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "URL из базы",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        80
+      ],
+      "id": "9251ef50-b94a-46e7-82f5-95bc2c034959",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "7bgiPLBjZUYGxs43",
+          "name": "NocoDB xc-token (Kwork-монитор)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "list",
+        "options": {}
+      },
+      "name": "Развернуть записи базы",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        1184,
+        80
+      ],
+      "id": "ccc17e6b-f193-4c25-9ed9-e709e5288f31"
+    },
+    {
+      "parameters": {},
+      "name": "Merge",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1376,
+        352
+      ],
+      "id": "f7ed52b9-2196-4dd9-a048-0c3d0eb7a61b"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Дедуп: выбрасываем новости, чей link уже лежит в базе (поле url у записей).\nconst seen = new Set(\n  items.filter(i => i.json.url !== undefined).map(i => i.json.url)\n);\nreturn items.filter(\n  i => i.json.link !== undefined && !seen.has(i.json.link)\n);"
+      },
+      "name": "Дедуп",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        352
+      ],
+      "id": "d8a72326-37ec-4ec8-9e94-6b670b054ec5"
+    },
+    {
+      "parameters": {
+        "maxItems": 20
+      },
+      "name": "Limit",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        352
+      ],
+      "id": "438f5c49-f9c4-4ef3-ad00-3231cb6f12da"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ollama.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"glm-5.3-flash:cloud\", messages: [{ role: \"user\", content: \"Перескажи новость одним-двумя предложениями на русском: нейтрально, без воды и оценок, только суть события. Если текст не приложен — перескажи по заголовку и не упоминай, что текста нет, без обращений к отправителю. Заголовок: \" + $json.title + \". Текст: \" + ($json.contentSnippet || $json.description || '') }] }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          }
+        }
+      },
+      "name": "AI-пересказ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2048,
+        352
+      ],
+      "id": "1dbcdcfc-0ecf-402d-8041-badbf41690db",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "VWHH3S5jfAPdbEpZ",
+          "name": "Ollama Cloud API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const news = $('Limit').all();\nconst retell = $input.all();\nconst out = [];\nfor (let i = 0; i < retell.length; i++) {\n  const n = news[i].json;\n  const link = n.link || n.url || '';\n  const host = link.replace(/^https?:\\/\\//, '').split('/')[0];\n  const source = host.includes('vedomosti') ? 'vedomosti' : host.includes('tass') ? 'tass' : host.includes('interfax') ? 'interfax' : host.includes('kommersant') ? 'kommersant' : 'other';\n  out.push({ title: n.title || '', url: link, source: source, summary: retell[i].json.choices[0].message.content });\n}\nreturn out.map(o => ({ json: o }));"
+      },
+      "name": "Запись",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        352
+      ],
+      "id": "ab292bbd-9115-41c3-a8ca-d489568faa21"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ams.zolmy.ru:8446/api/v2/tables/mws3c9nd3x0rpcg/records",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "title",
+              "value": "={{ $json.title }}"
+            },
+            {
+              "name": "url",
+              "value": "={{ $json.url }}"
+            },
+            {
+              "name": "source",
+              "value": "={{ $json.source }}"
+            },
+            {
+              "name": "summary",
+              "value": "={{ $json.summary }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Записываю в NocoDB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2448,
+        352
+      ],
+      "id": "f1f22a65-1613-4921-80bf-fe06649db064",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "7bgiPLBjZUYGxs43",
+          "name": "NocoDB xc-token (Kwork-монитор)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $('Запись').all().map((it, i) => `${i + 1}. ${it.json.title}\\n${it.json.url}\\n`);\nconst chunks = [];\nlet cur = '📰 Дайджест NewsAgent — ' + rows.length + ' новостей\\n\\n';\nfor (const line of rows) {\n  if ((cur + line).length > 3800 && cur.trim()) { chunks.push(cur); cur = ''; }\n  cur += line;\n}\nif (cur.trim()) chunks.push(cur);\nreturn chunks.map(c => ({ json: { text: c } }));\n"
+      },
+      "name": "Дайджест",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2672,
+        352
+      ],
+      "id": "327efbb0-66c7-4d87-bb45-d8729d2f9fb9"
+    },
+    {
+      "parameters": {
+        "chatId": "275978009",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "name": "Send a text message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2896,
+        352
+      ],
+      "id": "16ab029b-85fc-4662-9222-669cef796915",
+      "webhookId": "80fb60fa-5ed9-44da-9875-bd0f0193b351",
+      "credentials": {
+        "telegramApi": {
+          "id": "N2Tn5l5qd6Kz49R8",
+          "name": "Telegram @Zolmy_bot (Kwork-монитор)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Догон: записи из базы, не отправленные в Telegram (sent=0 — обычно сбой отправки в прошлый прогон)\nconst stale = items.filter(i => !i.json.sent);\nreturn stale.map(i => ({ json: { id: i.json.Id, title: i.json.title, url: i.json.url } }));"
+      },
+      "name": "Неотправленные",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        592
+      ],
+      "id": "81bb3e87-88cd-45b2-85ce-3ec254f2afb0"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = items.map((it, i) => `${i + 1}. ${it.json.title}\\n${it.json.url}\\n`);\nconst chunks = [];\nlet cur = '📨 Догоняющий дайджест NewsAgent — ' + rows.length + ' новостей из прошлых прогонов\\n\\n';\nfor (const line of rows) {\n  if ((cur + line).length > 3800 && cur.trim()) { chunks.push(cur); cur = ''; }\n  cur += line;\n}\nif (cur.trim()) chunks.push(cur);\nreturn chunks.map(c => ({ json: { text: c } }));"
+      },
+      "name": "Догоняющий дайджест",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        592
+      ],
+      "id": "2941ba60-7a56-4bc6-ac53-66621d8ee0d7"
+    },
+    {
+      "parameters": {
+        "chatId": "275978009",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "name": "TG-догон",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1632,
+        592
+      ],
+      "id": "7b83eaef-78aa-4421-ae48-ca2b1719dcb5",
+      "webhookId": "4260fe20-3536-4eb4-ad95-af0d18bbd369",
+      "credentials": {
+        "telegramApi": {
+          "id": "N2Tn5l5qd6Kz49R8",
+          "name": "Telegram @Zolmy_bot (Kwork-монитор)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// После успешной отправки в Telegram — bulk-тело с Id для PATCH /records\nreturn [{ json: { body: $('Неотправленные').all().map(r => ({ Id: r.json.id, sent: true })) } }];"
+      },
+      "name": "Айди догнанных",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        592
+      ],
+      "id": "16e99821-74e1-4309-a73e-b92e0c689c1a"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://ams.zolmy.ru:8446/api/v2/tables/mws3c9nd3x0rpcg/records",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Пометил догнанное",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2064,
+        592
+      ],
+      "id": "db8e4264-b87c-4cdf-819a-6197c9b3938b",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "7bgiPLBjZUYGxs43",
+          "name": "NocoDB xc-token (Kwork-монитор)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// После успешной отправки основного дайджеста — bulk-тело с Id для PATCH /records\nreturn [{ json: { body: $('Записываю в NocoDB').all().map(r => ({ Id: r.json.Id, sent: true })) } }];"
+      },
+      "name": "Айди отправленных",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        352
+      ],
+      "id": "f5bb98e1-d228-4ce6-a903-3f247be3533c"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://ams.zolmy.ru:8446/api/v2/tables/mws3c9nd3x0rpcg/records",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Пометил отправленным",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3344,
+        352
+      ],
+      "id": "47fb4099-8f71-4a91-ba83-e2c59288032e",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "7bgiPLBjZUYGxs43",
+          "name": "NocoDB xc-token (Kwork-монитор)"
+        }
+      }
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
   }
 }
